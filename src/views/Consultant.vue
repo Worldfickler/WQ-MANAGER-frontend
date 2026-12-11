@@ -8,6 +8,10 @@ import { LineChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import WeightTrendChart from '@/components/WeightTrendChart.vue'
 import { leaderboardApi } from '@/api/leaderboard'
+import MetricTrendChart from '@/components/MetricTrendChart.vue'
+import UserTrendDialog from '@/components/UserTrendDialog.vue'
+import { dateTrendGrid, trendAxisLabel } from '@/utils/trendChart'
+import type { MetricTrendChartData } from '@/utils/trendChart'
 import type { ConsultantMergedRow, ConsultantMergedSummary, UserMetricTrendResponse } from '@/types/leaderboard'
 
 use([CanvasRenderer, LineChart, GridComponent, TooltipComponent, LegendComponent])
@@ -113,11 +117,6 @@ const computeYAxisRange = (values: number[]) => {
     return { min: dataMin - offset, max: dataMax + offset }
   }
   return { min: dataMin - margin, max: dataMax + margin }
-}
-
-const formatDateRangeLabel = (value: string) => {
-  if (!value) return value
-  return value.split('\u3001').join('\n')
 }
 
 const getDateDaysAgo = (days: number) => {
@@ -261,6 +260,7 @@ const dailyOsmosisTrendOption = computed<EChartsOption | null>(() => {
   return {
     tooltip: {
       trigger: 'axis',
+      confine: true,
       formatter: (params: any) => {
         const points = Array.isArray(params) ? params : [params]
         const point = points[0]
@@ -269,24 +269,12 @@ const dailyOsmosisTrendOption = computed<EChartsOption | null>(() => {
         return `日期: ${point.axisValue}<br/>Daily Osmosis Rank: ${displayValue}`
       }
     },
-    grid: {
-      left: '4%',
-      right: '4%',
-      top: '10%',
-      bottom: '10%',
-      containLabel: true
-    },
+    grid: { ...dateTrendGrid, top: '10%' },
     xAxis: {
       type: 'category',
       data: dailyOsmosisTrendData.value.labels,
       boundaryGap: false,
-      axisLabel: {
-        interval: 0,
-        hideOverlap: false,
-        rotate: 25,
-        margin: 10,
-        color: '#6f665d'
-      }
+      axisLabel: trendAxisLabel
     },
     yAxis: {
       type: 'value',
@@ -327,6 +315,7 @@ const weeklyOsmosisTrendOption = computed<EChartsOption | null>(() => {
   return {
     tooltip: {
       trigger: 'axis',
+      confine: true,
       formatter: (params: any) => {
         const points = Array.isArray(params) ? params : [params]
         const point = points[0]
@@ -347,7 +336,7 @@ const weeklyOsmosisTrendOption = computed<EChartsOption | null>(() => {
     },
     grid: {
       left: '4%',
-      right: '4%',
+      right: 20,
       top: '20%',
       bottom: '10%',
       containLabel: true
@@ -356,12 +345,7 @@ const weeklyOsmosisTrendOption = computed<EChartsOption | null>(() => {
       type: 'category',
       data: weekDayLabels,
       boundaryGap: false,
-      axisLabel: {
-        interval: 0,
-        rotate: 0,
-        margin: 10,
-        color: '#6f665d'
-      }
+      axisLabel: trendAxisLabel
     },
     yAxis: {
       type: 'value',
@@ -408,10 +392,10 @@ const trendWeightData = computed(() => ({
   weights: trendWeightValues.value
 }))
 
-const dialogValueFactorOption = computed(() => {
+const dialogValueFactorChart = computed<MetricTrendChartData | null>(() => {
   const data = trendMetricData.value?.value_factor_trend || []
   if (!data.length) return null
-  const labels = data.map(item => item.date_range)
+  const dateRanges = data.map(item => item.date_range)
   const updateDates = data.map(item => item.update_date)
   const values = data.map(item => item.value_factor)
   const validValues = pickValidNumbers(values)
@@ -419,44 +403,40 @@ const dialogValueFactorOption = computed(() => {
   const { min, max } = computeYAxisRange(validValues)
 
   return {
-    tooltip: {
-      trigger: 'axis',
-      formatter: (params: any) => {
-        const points = Array.isArray(params) ? params : [params]
-        const point = points?.[0]
-        if (!point) return ''
-        const value = point.value === null || point.value === undefined ? '-' : Number(point.value).toFixed(2)
-        const updateDate = updateDates[point.dataIndex] || '-'
-        return `区间: ${point.axisValue}<br/>更新时间: ${updateDate}<br/>Value Factor: ${value}`
-      }
-    },
-    grid: { left: '6%', right: '5%', top: '10%', bottom: '14%', containLabel: true },
-    xAxis: {
-      type: 'category',
-      data: labels,
-      boundaryGap: false,
-      axisLabel: { interval: 0, lineHeight: 14, margin: 8, formatter: (value: string) => formatDateRangeLabel(value) }
-    },
-    yAxis: { type: 'value', name: 'Value Factor', min, max, scale: true, axisLabel: { formatter: (value: number) => value.toFixed(2) } },
-    series: [
-      {
-        name: 'Value Factor',
-        type: 'line',
-        smooth: true,
-        showSymbol: false,
-        data: values,
-        itemStyle: { color: '#d56a3a' },
-        lineStyle: { width: 2 },
-        areaStyle: { color: 'rgba(213, 106, 58, 0.12)' }
-      }
-    ]
-  } as EChartsOption
+    dateRanges,
+    updateDates,
+    option: {
+      tooltip: {
+        formatter: (params) => {
+          const point = Array.isArray(params) ? params[0] : params
+          if (!point) return ''
+          const value = point.value === null || point.value === undefined ? '-' : Number(point.value).toFixed(2)
+          const dateRange = dateRanges[point.dataIndex] || '-'
+          const updateDate = updateDates[point.dataIndex] || '-'
+          return `区间: ${dateRange}<br/>更新时间: ${updateDate}<br/>Value Factor: ${value}`
+        }
+      },
+      yAxis: { type: 'value', name: 'Value Factor', min, max, scale: true, axisLabel: { formatter: (value: number) => value.toFixed(2) } },
+      series: [
+        {
+          name: 'Value Factor',
+          type: 'line',
+          smooth: true,
+          showSymbol: false,
+          data: values,
+          itemStyle: { color: '#d56a3a' },
+          lineStyle: { width: 2 },
+          areaStyle: { color: 'rgba(213, 106, 58, 0.12)' }
+        }
+      ]
+    }
+  }
 })
 
-const dialogCombinedOption = computed(() => {
+const dialogCombinedChart = computed<MetricTrendChartData | null>(() => {
   const data = trendMetricData.value?.combined_trend || []
   if (!data.length) return null
-  const labels = data.map(item => item.date_range)
+  const dateRanges = data.map(item => item.date_range)
   const updateDates = data.map(item => item.update_date)
   const alpha = data.map(item => item.combined_alpha_performance)
   const powerPool = data.map(item => item.combined_power_pool_alpha_performance)
@@ -466,59 +446,55 @@ const dialogCombinedOption = computed(() => {
   const { min, max } = computeYAxisRange(validValues)
 
   return {
-    tooltip: {
-      trigger: 'axis',
-      formatter: (params: any) => {
-        const points = Array.isArray(params) ? params : [params]
-        const index = points?.[0]?.dataIndex ?? 0
-        const dateRange = labels[index] || '-'
-        const updateDate = updateDates[index] || '-'
-        const lines = points.map((item: any) => {
-          const value = item.value === null || item.value === undefined ? '-' : Number(item.value).toFixed(2)
-          return `${item.marker}${item.seriesName}: ${value}`
-        })
-        return [`区间: ${dateRange}`, `更新时间: ${updateDate}`, ...lines].join('<br/>')
-      }
-    },
-    legend: { top: 0 },
-    grid: { left: '6%', right: '5%', top: '16%', bottom: '14%', containLabel: true },
-    xAxis: {
-      type: 'category',
-      data: labels,
-      boundaryGap: false,
-      axisLabel: { interval: 0, lineHeight: 14, margin: 8, formatter: (value: string) => formatDateRangeLabel(value) }
-    },
-    yAxis: { type: 'value', name: 'Combined', min, max, scale: true, axisLabel: { formatter: (value: number) => value.toFixed(2) } },
-    series: [
-      {
-        name: 'Combined Alpha Performance',
-        type: 'line',
-        smooth: true,
-        showSymbol: false,
-        data: alpha,
-        itemStyle: { color: '#d56a3a' },
-        lineStyle: { width: 2 }
+    dateRanges,
+    updateDates,
+    option: {
+      tooltip: {
+        formatter: (params) => {
+          const points = Array.isArray(params) ? params : [params]
+          const index = points?.[0]?.dataIndex ?? 0
+          const dateRange = dateRanges[index] || '-'
+          const updateDate = updateDates[index] || '-'
+          const lines = points.map(item => {
+            const value = item.value === null || item.value === undefined ? '-' : Number(item.value).toFixed(2)
+            return `${item.marker}${item.seriesName}: ${value}`
+          })
+          return [`区间: ${dateRange}`, `更新时间: ${updateDate}`, ...lines].join('<br/>')
+        }
       },
-      {
-        name: 'Combined Selected Alpha Performance',
-        type: 'line',
-        smooth: true,
-        showSymbol: false,
-        data: powerPool,
-        itemStyle: { color: '#2f8f83' },
-        lineStyle: { width: 2 }
-      },
-      {
-        name: 'Combined Power Pool Alpha Performance',
-        type: 'line',
-        smooth: true,
-        showSymbol: false,
-        data: selected,
-        itemStyle: { color: '#7f5af0' },
-        lineStyle: { width: 2 }
-      }
-    ]
-  } as EChartsOption
+      legend: { type: 'scroll', top: 0, left: 8, right: 8 },
+      yAxis: { type: 'value', name: 'Combined', min, max, scale: true, axisLabel: { formatter: (value: number) => value.toFixed(2) } },
+      series: [
+        {
+          name: 'Combined Alpha Performance',
+          type: 'line',
+          smooth: true,
+          showSymbol: false,
+          data: alpha,
+          itemStyle: { color: '#d56a3a' },
+          lineStyle: { width: 2 }
+        },
+        {
+          name: 'Combined Selected Alpha Performance',
+          type: 'line',
+          smooth: true,
+          showSymbol: false,
+          data: powerPool,
+          itemStyle: { color: '#2f8f83' },
+          lineStyle: { width: 2 }
+        },
+        {
+          name: 'Combined Power Pool Alpha Performance',
+          type: 'line',
+          smooth: true,
+          showSymbol: false,
+          data: selected,
+          itemStyle: { color: '#7f5af0' },
+          lineStyle: { width: 2 }
+        }
+      ]
+    }
+  }
 })
 
 const toggleTrendCard = () => {
@@ -894,13 +870,10 @@ onMounted(async () => {
       </div>
     </el-card>
 
-    <el-dialog
+    <UserTrendDialog
       v-model="trendDialogVisible"
       :title="`${trendDialogUser} - User Trend Detail`"
-      class="trend-dialog"
-      width="980px"
-      top="6vh"
-      destroy-on-close
+      width="1240px"
       @closed="handleTrendDialogClosed"
     >
       <div v-if="trendDialogLoading" class="section-skeleton">
@@ -920,7 +893,7 @@ onMounted(async () => {
           <article class="dialog-trend-card">
             <div class="dialog-trend-title">Value Factor 变化趋势</div>
             <div class="dialog-trend-body">
-              <v-chart v-if="dialogValueFactorOption" :option="dialogValueFactorOption" :autoresize="true" class="trend-chart dialog-sub-chart" />
+              <MetricTrendChart v-if="dialogValueFactorChart" :chart="dialogValueFactorChart" label="Value Factor 变化趋势" />
               <el-empty v-else description="No Value Factor data" />
             </div>
           </article>
@@ -928,7 +901,7 @@ onMounted(async () => {
           <article class="dialog-trend-card">
             <div class="dialog-trend-title">Combined 变化趋势</div>
             <div class="dialog-trend-body">
-              <v-chart v-if="dialogCombinedOption" :option="dialogCombinedOption" :autoresize="true" class="trend-chart dialog-sub-chart" />
+              <MetricTrendChart v-if="dialogCombinedChart" :chart="dialogCombinedChart" label="Combined 变化趋势" />
               <el-empty v-else description="No Combined data" />
             </div>
           </article>
@@ -946,6 +919,7 @@ onMounted(async () => {
             start-placeholder="Start date"
             end-placeholder="End date"
             class="date-range-picker dialog-date-picker"
+            popper-class="user-trend-calendar"
             unlink-panels
           />
           <el-button class="flip-toggle-btn" text @click="toggleTrendCard">
@@ -967,7 +941,7 @@ onMounted(async () => {
           </div>
         </article>
       </div>
-    </el-dialog>
+    </UserTrendDialog>
   </div>
 </template>
 
@@ -1209,10 +1183,6 @@ onMounted(async () => {
   min-height: 380px;
 }
 
-.trend-dialog :deep(.el-dialog__body) {
-  padding-top: 0.8rem;
-}
-
 .trend-dialog-content {
   display: flex;
   flex-direction: column;
@@ -1221,7 +1191,7 @@ onMounted(async () => {
 
 .dialog-trend-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.85rem;
 }
 
@@ -1229,7 +1199,7 @@ onMounted(async () => {
   border: 1px solid var(--stroke);
   border-radius: 12px;
   background: var(--card);
-  padding: 0.8rem 0.95rem;
+  padding: 0.8rem clamp(0.6rem, 2vw, 0.95rem);
 }
 
 .dialog-trend-title {
@@ -1240,10 +1210,6 @@ onMounted(async () => {
 
 .dialog-trend-body {
   min-height: 280px;
-}
-
-.dialog-sub-chart {
-  min-height: 300px;
 }
 
 .dialog-chart-actions {

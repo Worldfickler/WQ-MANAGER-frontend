@@ -7,6 +7,8 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import { leaderboardApi } from '@/api/leaderboard'
+import UserTrendDialog from '@/components/UserTrendDialog.vue'
+import { dateTrendGrid, trendAxisLabel } from '@/utils/trendChart'
 import type { OsmosisDailyRecordItem, OsmosisSummary } from '@/types/leaderboard'
 
 use([CanvasRenderer, LineChart, GridComponent, TooltipComponent, LegendComponent])
@@ -227,6 +229,7 @@ const dailyOsmosisTrendOption = computed<EChartsOption | null>(() => {
   return {
     tooltip: {
       trigger: 'axis',
+      confine: true,
       formatter: (params: any) => {
         const points = Array.isArray(params) ? params : [params]
         const point = points[0]
@@ -235,24 +238,12 @@ const dailyOsmosisTrendOption = computed<EChartsOption | null>(() => {
         return `日期: ${point.axisValue}<br/>Daily Osmosis Rank: ${displayValue}`
       }
     },
-    grid: {
-      left: '4%',
-      right: '4%',
-      top: '10%',
-      bottom: '10%',
-      containLabel: true
-    },
+    grid: { ...dateTrendGrid, top: '10%' },
     xAxis: {
       type: 'category',
       data: dailyOsmosisTrendData.value.labels,
       boundaryGap: false,
-      axisLabel: {
-        interval: 0,
-        hideOverlap: false,
-        rotate: 25,
-        margin: 10,
-        color: '#6f665d'
-      }
+      axisLabel: trendAxisLabel
     },
     yAxis: {
       type: 'value',
@@ -295,6 +286,7 @@ const weeklyOsmosisTrendOption = computed<EChartsOption | null>(() => {
   return {
     tooltip: {
       trigger: 'axis',
+      confine: true,
       formatter: (params: any) => {
         const points = Array.isArray(params) ? params : [params]
         const point = points[0]
@@ -315,7 +307,7 @@ const weeklyOsmosisTrendOption = computed<EChartsOption | null>(() => {
     },
     grid: {
       left: '4%',
-      right: '4%',
+      right: 20,
       top: '20%',
       bottom: '10%',
       containLabel: true
@@ -324,12 +316,7 @@ const weeklyOsmosisTrendOption = computed<EChartsOption | null>(() => {
       type: 'category',
       data: weekDayLabels,
       boundaryGap: false,
-      axisLabel: {
-        interval: 0,
-        rotate: 0,
-        margin: 10,
-        color: '#6f665d'
-      }
+      axisLabel: trendAxisLabel
     },
     yAxis: {
       type: 'value',
@@ -693,13 +680,9 @@ onMounted(async () => {
       </div>
     </el-card>
 
-    <el-dialog
+    <UserTrendDialog
       v-model="trendDialogVisible"
       :title="`${trendDialogUser} - Daily Osmosis Rank Trend`"
-      class="trend-dialog"
-      width="980px"
-      top="6vh"
-      destroy-on-close
       @closed="handleTrendDialogClosed"
     >
       <div v-if="trendDialogLoading" class="section-skeleton">
@@ -716,6 +699,7 @@ onMounted(async () => {
             start-placeholder="Start date"
             end-placeholder="End date"
               class="date-range-picker dialog-date-picker"
+              popper-class="user-trend-calendar"
               unlink-panels
             />
             <div class="dialog-dedup-control">
@@ -744,7 +728,7 @@ onMounted(async () => {
           </div>
         </div>
       </div>
-    </el-dialog>
+    </UserTrendDialog>
   </div>
 </template>
 
@@ -960,10 +944,6 @@ onMounted(async () => {
 .trend-chart {
   width: 100%;
   min-height: 380px;
-}
-
-.trend-dialog :deep(.el-dialog__body) {
-  padding-top: 0.8rem;
 }
 
 .trend-dialog-content {

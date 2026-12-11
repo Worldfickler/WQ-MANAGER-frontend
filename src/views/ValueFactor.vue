@@ -6,6 +6,9 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { BarChart, LineChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import { leaderboardApi } from '@/api/leaderboard'
+import MetricTrendChart from '@/components/MetricTrendChart.vue'
+import UserTrendDialog from '@/components/UserTrendDialog.vue'
+import type { MetricTrendChartData } from '@/utils/trendChart'
 import type {
   ValueFactorAnalysisResponse,
   ValueFactorUserChangeItem,
@@ -244,11 +247,6 @@ const computeYAxisRange = (values: number[]) => {
   return { min: dataMin - margin, max: dataMax + margin }
 }
 
-const formatDateRangeLabel = (value: string) => {
-  if (!value) return value
-  return value.split('\u3001').join('\n')
-}
-
 const fetchUserTrend = async (user: string) => {
   trendDialogLoading.value = true
   trendDialogError.value = null
@@ -270,10 +268,10 @@ const openTrendDialog = async (user: string) => {
   await fetchUserTrend(user)
 }
 
-const dialogValueFactorOption = computed(() => {
+const dialogValueFactorChart = computed<MetricTrendChartData | null>(() => {
   const data = trendDialogData.value?.value_factor_trend || []
   if (!data.length) return null
-  const labels = data.map(item => item.date_range)
+  const dateRanges = data.map(item => item.date_range)
   const updateDates = data.map(item => item.update_date)
   const values = data.map(item => item.value_factor)
   const validValues = pickValidNumbers(values)
@@ -281,43 +279,40 @@ const dialogValueFactorOption = computed(() => {
   const { min, max } = computeYAxisRange(validValues)
 
   return {
-    tooltip: {
-      trigger: 'axis',
-      formatter: (params: any[]) => {
-        const point = params?.[0]
-        if (!point) return ''
-        const value = point.value === null || point.value === undefined ? '-' : Number(point.value).toFixed(2)
-        const updateDate = updateDates[point.dataIndex] || '-'
-        return `区间: ${point.axisValue}<br/>更新时间: ${updateDate}<br/>Value Factor: ${value}`
-      }
-    },
-    grid: { left: '6%', right: '5%', top: '10%', bottom: '14%', containLabel: true },
-    xAxis: {
-      type: 'category',
-      data: labels,
-      boundaryGap: false,
-      axisLabel: { interval: 0, lineHeight: 14, margin: 8, formatter: (value: string) => formatDateRangeLabel(value) }
-    },
-    yAxis: { type: 'value', name: 'Value Factor', min, max, scale: true, axisLabel: { formatter: (value: number) => value.toFixed(2) } },
-    series: [
-      {
-        name: 'Value Factor',
-        type: 'line',
-        smooth: true,
-        showSymbol: false,
-        data: values,
-        itemStyle: { color: '#d56a3a' },
-        lineStyle: { width: 2 },
-        areaStyle: { color: 'rgba(213, 106, 58, 0.12)' }
-      }
-    ]
+    dateRanges,
+    updateDates,
+    option: {
+      tooltip: {
+        formatter: (params) => {
+          const point = Array.isArray(params) ? params[0] : params
+          if (!point) return ''
+          const value = point.value === null || point.value === undefined ? '-' : Number(point.value).toFixed(2)
+          const dateRange = dateRanges[point.dataIndex] || '-'
+          const updateDate = updateDates[point.dataIndex] || '-'
+          return `区间: ${dateRange}<br/>更新时间: ${updateDate}<br/>Value Factor: ${value}`
+        }
+      },
+      yAxis: { type: 'value', name: 'Value Factor', min, max, scale: true, axisLabel: { formatter: (value: number) => value.toFixed(2) } },
+      series: [
+        {
+          name: 'Value Factor',
+          type: 'line',
+          smooth: true,
+          showSymbol: false,
+          data: values,
+          itemStyle: { color: '#d56a3a' },
+          lineStyle: { width: 2 },
+          areaStyle: { color: 'rgba(213, 106, 58, 0.12)' }
+        }
+      ]
+    }
   }
 })
 
-const dialogCombinedOption = computed(() => {
+const dialogCombinedChart = computed<MetricTrendChartData | null>(() => {
   const data = trendDialogData.value?.combined_trend || []
   if (!data.length) return null
-  const labels = data.map(item => item.date_range)
+  const dateRanges = data.map(item => item.date_range)
   const updateDates = data.map(item => item.update_date)
   const alpha = data.map(item => item.combined_alpha_performance)
   const powerPool = data.map(item => item.combined_power_pool_alpha_performance)
@@ -327,33 +322,30 @@ const dialogCombinedOption = computed(() => {
   const { min, max } = computeYAxisRange(validValues)
 
   return {
-    tooltip: {
-      trigger: 'axis',
-      formatter: (params: any[]) => {
-        const index = params?.[0]?.dataIndex ?? 0
-        const dateRange = labels[index] || '-'
-        const updateDate = updateDates[index] || '-'
-        const lines = (params || []).map((item: any) => {
-          const value = item.value === null || item.value === undefined ? '-' : Number(item.value).toFixed(2)
-          return `${item.marker}${item.seriesName}: ${value}`
-        })
-        return [`区间: ${dateRange}`, `更新时间: ${updateDate}`, ...lines].join('<br/>')
-      }
-    },
-    legend: { top: 0 },
-    grid: { left: '6%', right: '5%', top: '16%', bottom: '14%', containLabel: true },
-    xAxis: {
-      type: 'category',
-      data: labels,
-      boundaryGap: false,
-      axisLabel: { interval: 0, lineHeight: 14, margin: 8, formatter: (value: string) => formatDateRangeLabel(value) }
-    },
-    yAxis: { type: 'value', name: 'Combined', min, max, scale: true, axisLabel: { formatter: (value: number) => value.toFixed(2) } },
-    series: [
-      { name: 'Combined Alpha', type: 'line', smooth: true, showSymbol: false, data: alpha, itemStyle: { color: '#d56a3a' }, lineStyle: { width: 2 } },
-      { name: 'Power Pool', type: 'line', smooth: true, showSymbol: false, data: powerPool, itemStyle: { color: '#2f8f83' }, lineStyle: { width: 2 } },
-      { name: 'Selected Alpha', type: 'line', smooth: true, showSymbol: false, data: selected, itemStyle: { color: '#7f5af0' }, lineStyle: { width: 2 } }
-    ]
+    dateRanges,
+    updateDates,
+    option: {
+      tooltip: {
+        formatter: (params) => {
+          const points = Array.isArray(params) ? params : [params]
+          const index = points[0]?.dataIndex ?? 0
+          const dateRange = dateRanges[index] || '-'
+          const updateDate = updateDates[index] || '-'
+          const lines = points.map(item => {
+            const value = item.value === null || item.value === undefined ? '-' : Number(item.value).toFixed(2)
+            return `${item.marker}${item.seriesName}: ${value}`
+          })
+          return [`区间: ${dateRange}`, `更新时间: ${updateDate}`, ...lines].join('<br/>')
+        }
+      },
+      legend: { type: 'scroll', top: 0, left: 8, right: 8 },
+      yAxis: { type: 'value', name: 'Combined', min, max, scale: true, axisLabel: { formatter: (value: number) => value.toFixed(2) } },
+      series: [
+        { name: 'Combined Alpha', type: 'line', smooth: true, showSymbol: false, data: alpha, itemStyle: { color: '#d56a3a' }, lineStyle: { width: 2 } },
+        { name: 'Power Pool', type: 'line', smooth: true, showSymbol: false, data: powerPool, itemStyle: { color: '#2f8f83' }, lineStyle: { width: 2 } },
+        { name: 'Selected Alpha', type: 'line', smooth: true, showSymbol: false, data: selected, itemStyle: { color: '#7f5af0' }, lineStyle: { width: 2 } }
+      ]
+    }
   }
 })
 
@@ -529,12 +521,10 @@ onMounted(async () => {
         </div>
       </el-card>
 
-      <el-dialog
+      <UserTrendDialog
         v-model="trendDialogVisible"
         :title="`${trendDialogUser} 趋势详情`"
-        width="1000px"
-        top="6vh"
-        destroy-on-close
+        width="1240px"
       >
         <div v-if="trendDialogLoading" class="section-skeleton">
           <el-skeleton :rows="8" animated />
@@ -547,7 +537,7 @@ onMounted(async () => {
                 <span class="section-title">Value Factor 变化趋势</span>
               </div>
             </template>
-            <v-chart v-if="dialogValueFactorOption" :option="dialogValueFactorOption" :autoresize="true" class="trend-chart" />
+            <MetricTrendChart v-if="dialogValueFactorChart" :chart="dialogValueFactorChart" label="Value Factor 变化趋势" />
             <el-empty v-else description="暂无 Value Factor 数据" />
           </el-card>
 
@@ -557,11 +547,11 @@ onMounted(async () => {
                 <span class="section-title">Combined 变化趋势</span>
               </div>
             </template>
-            <v-chart v-if="dialogCombinedOption" :option="dialogCombinedOption" :autoresize="true" class="trend-chart" />
+            <MetricTrendChart v-if="dialogCombinedChart" :chart="dialogCombinedChart" label="Combined 变化趋势" />
             <el-empty v-else description="暂无 Combined 数据" />
           </el-card>
         </div>
-      </el-dialog>
+      </UserTrendDialog>
     </template>
   </div>
 </template>
@@ -610,16 +600,17 @@ onMounted(async () => {
 .positive { color: var(--accent-2); font-weight: 700; }
 .negative { color: #a6322a; font-weight: 700; }
 .pagination-wrapper { display: flex; justify-content: flex-end; padding-top: 1rem; }
-.trend-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.trend-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .trend-card { background: var(--card); border: 1px solid var(--stroke); border-radius: var(--radius-lg); }
-.trend-chart { width: 100%; min-height: 320px; }
+@media (max-width: 600px) {
+  .trend-card :deep(.el-card__header), .trend-card :deep(.el-card__body) { padding: 12px; }
+}
 @media (max-width: 900px) {
   .dashboard-header { flex-direction: column; align-items: flex-start; }
   .setting-item, .setting-item-select { width: 100%; }
   .control-select-medium { width: 100%; }
   .table-controls-filters { width: 100%; }
   .control-select-wide { width: 100%; }
-  .trend-grid { grid-template-columns: 1fr; }
 }
 </style>
 

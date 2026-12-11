@@ -13,6 +13,7 @@ import {
   ToolboxComponent
 } from 'echarts/components'
 import { leaderboardApi } from '@/api/leaderboard'
+import UserTrendDialog from '@/components/UserTrendDialog.vue'
 import WeightTrendChart from '@/components/WeightTrendChart.vue'
 import type { GeniusWeightTimeSeries, GeniusUserWeightChange } from '@/types/leaderboard'
 
@@ -601,17 +602,15 @@ onMounted(() => {
       </div>
     </el-card>
 
-    <el-dialog
+    <UserTrendDialog
       v-model="trendDialogVisible"
-      class="trend-dialog"
       width="760px"
-      destroy-on-close
       @closed="handleTrendDialogClosed"
     >
-      <template #header>
+      <template #header="{ titleId }">
         <div class="trend-dialog-header">
           <div>
-            <div class="trend-title">{{ activeUser?.user || '用户' }} 权重变化</div>
+            <div :id="titleId" class="trend-title">{{ activeUser?.user || '用户' }} 权重变化</div>
             <div class="trend-subtitle">时间范围：{{ trendRangeLabel }}</div>
           </div>
           <div class="trend-meta" v-if="activeUser">
@@ -627,7 +626,7 @@ onMounted(() => {
         <WeightTrendChart :data="userTrendData" />
       </div>
       <el-empty v-else description="暂无数据" />
-    </el-dialog>
+    </UserTrendDialog>
   </div>
 </template>
 
@@ -894,15 +893,12 @@ onMounted(() => {
   padding-top: 1rem;
 }
 
-.trend-dialog :deep(.el-dialog__header) {
-  margin-right: 0;
-}
-
 .trend-dialog-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 1.5rem;
+  gap: 0.5rem 1.5rem;
 }
 
 .trend-title {
@@ -918,11 +914,11 @@ onMounted(() => {
 }
 
 .trend-meta {
-  display: grid;
-  gap: 0.35rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.85rem;
   font-size: 0.85rem;
   color: var(--ink-soft);
-  text-align: right;
 }
 
 .dialog-loading {
@@ -930,11 +926,11 @@ onMounted(() => {
 }
 
 .dialog-chart {
-  height: 360px;
+  height: clamp(280px, 50dvh, 360px);
 }
 
 .dialog-chart :deep(.weight-trend-chart) {
-  min-height: 320px;
+  min-height: 0;
 }
 
 @media (max-width: 900px) {
