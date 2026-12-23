@@ -61,9 +61,6 @@ const handleMenuClick = (action: string) => {
     case 'base-payment':
       router.push('/base-payment')
       break
-    case 'sponsor':
-      router.push('/sponsor')
-      break
     case 'submit-wait':
       router.push('/submit-wait')
       break
@@ -89,7 +86,6 @@ const menuItems = [
   { id: 7, icon: '🗂️', label: 'Consultant', action: 'consultant' },
   { id: 8, icon: '🫧', label: 'Osmosis', action: 'osmosis' },
   { id: 9, icon: '💰', label: 'BasePay', action: 'base-payment' },
-  { id: 10, icon: '☕', label: 'Sponsor', action: 'sponsor' },
   { id: 11, icon: '🏠', label: 'Home', action: 'home' },
   { id: 12, icon: '📝', label: 'Feedback', action: 'feedback' },
   { id: 13, icon: '⏳', label: 'Submit请等等', action: 'submit-wait' }
